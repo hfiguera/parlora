@@ -1,6 +1,7 @@
 'use strict';
 // Credentials arrive over stdin and remain in memory. Never enable browser tracing.
 const fs = require('node:fs');
+const {resultDelivered} = require('../acceptance/delivery.cjs');
 const {chromium} = require('../browser/node_modules/playwright');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function main(config) {
@@ -88,7 +89,12 @@ async function main(config) {
     await page.evaluate(() => {probe.call.disconnect(); probe.device.destroy(); return probe.audio.close();});
     await pause(3000);
     const sessions = Object.values(evidence.after);
-    evidence.passed = evidence.audio.status === 'open' && evidence.audio.energySamples > 0 && sessions.some(s => !s.closed && Object.values(s.status.jobs).some(j => j.delivery === 'accepted'));
+    evidence.passed = evidence.audio.status === 'open' && evidence.audio.energySamples > 0 && sessions.some(s => {
+      const reply = s.events.filter(e => e.type === 'transcript_delta' && e.payload.speaker === 'assistant')
+        .map(e => e.payload.delta).join('');
+      return !s.closed && /out for delivery/i.test(reply) && Object.entries(s.status.jobs).some(([id, job]) =>
+        s.jobs[id]?.input.order === '124' && job.status === 'completed' && resultDelivered(s, job));
+    });
     evidence.closed = await fetch(config.review + '/__acceptance/state').then(r => r.json());
   } catch (error) {
     // Playwright errors can contain evaluated values; retain only a bounded category.

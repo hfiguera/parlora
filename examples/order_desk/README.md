@@ -91,14 +91,15 @@ core decision validation are unchanged.
 ## Select a voice provider or backend
 
 ```sh
-PARLORA_PROVIDER=gemini scripts/browser.sh
+PARLORA_PROVIDER=gemini GEMINI_VOICE=en-us-arlo scripts/browser.sh
 PARLORA_PROVIDER=grok GROK_REASONING_EFFORT=high scripts/browser.sh
 PARLORA_PROVIDER=phonic scripts/browser.sh
 ```
 
 OrderDesk uses the OpenAI default from its vendored Parlora package. With
 Parlora 0.7.0, that is `gpt-live-1.1`. Gemini uses
-`gemini-3.8-live` and Grok uses `grok-voice-3.0`. Set `GROK_REASONING_EFFORT` to
+`gemini-4-live` by default with the updated package. Set `GEMINI_MODEL=gemini-3.8-live` to select 3.8.
+`GEMINI_MODEL` and `GEMINI_VOICE` also apply to phone and local sessions. Grok uses `grok-voice-3.0`. Set `GROK_REASONING_EFFORT` to
 `high` (the default) or `none`.
 
 Phonic defaults to `phonic-1.1`. On macOS, the launcher reads

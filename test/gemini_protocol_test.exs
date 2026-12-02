@@ -3,16 +3,16 @@ defmodule Parlora.GeminiProtocolTest do
   alias Parlora.{AudioFormat, ContextUpdate}
   alias Parlora.Providers.Gemini.{Calls, Protocol}
 
-  test "setup selects standard Live without thinking and uses nonblocking delegation" do
+  test "setup defaults to Gemini 4 Live with MINIMAL thinking and uses nonblocking delegation" do
     assert {:ok, %{setup: setup}} = Protocol.start([api_key: "test"], %AudioFormat{})
-    assert setup.model == "models/gemini-3.8-live"
-    refute Map.has_key?(setup.generationConfig, :thinkingConfig)
+    assert setup.model == "models/gemini-4-live"
+    assert setup.generationConfig.thinkingConfig == %{thinkingLevel: "MINIMAL"}
     assert [%{functionDeclarations: [%{behavior: "NON_BLOCKING"}]}] = setup.tools
     assert setup.inputAudioTranscription == %{mode: "VERBATIM"}
     assert setup.outputAudioTranscription == %{}
     assert setup.realtimeInputConfig.automaticActivityDetection.disabled == false
     refute Map.has_key?(setup, :proactivity)
-    assert Protocol.capabilities().context_update_kinds == [:speakable]
+    assert Protocol.capabilities().context_update_kinds == [:speakable, :instruction]
 
     assert {:error, %{code: :invalid_argument}} =
              Protocol.start([api_key: "test", thinking_level: :low], %AudioFormat{})
@@ -30,6 +30,27 @@ defmodule Parlora.GeminiProtocolTest do
 
     assert {:error, %{code: :unsupported}} =
              Protocol.start([api_key: "test", model: "other"], %AudioFormat{})
+  end
+
+  test "Live 4 selects an extended preset with default or explicit MINIMAL thinking" do
+    options = [api_key: "test", model: "gemini-4-live", voice: "en-us-advisor-1"]
+    assert {:ok, %{setup: setup}} = Protocol.start(options, AudioFormat.pcmu())
+    assert setup.model == "models/gemini-4-live"
+
+    assert setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName ==
+             "en-us-advisor-1"
+
+    assert setup.generationConfig.thinkingConfig == %{thinkingLevel: "MINIMAL"}
+
+    assert {:ok, %{setup: explicit}} =
+             Protocol.start([thinking_level: :minimal] ++ options, %AudioFormat{})
+
+    assert explicit.generationConfig.thinkingConfig == %{thinkingLevel: "MINIMAL"}
+
+    for level <- [:low, :medium, :high, nil] do
+      assert {:error, %{code: :invalid_argument}} =
+               Protocol.start([thinking_level: level] ++ options, %AudioFormat{})
+    end
   end
 
   test "standard turn completion reports idle while explicit background state takes precedence" do
@@ -189,7 +210,16 @@ defmodule Parlora.GeminiProtocolTest do
     assert {:error, _} = Calls.context(closed, "obsolete", "Wednesday has an obsolete opening")
   end
 
-  test "instruction updates and stale generations are rejected" do
+  test "explicit 3.8 sessions retain their original setup and capabilities" do
+    opts = [api_key: "test", model: "gemini-3.8-live"]
+    assert {:ok, %{setup: setup}} = Protocol.start(opts, %AudioFormat{})
+    assert setup.model == "models/gemini-3.8-live"
+    refute Map.has_key?(setup.generationConfig, :thinkingConfig)
+    assert Protocol.capabilities(setup.model).context_update_kinds == [:speakable]
+
+    assert {:error, %{code: :invalid_argument}} =
+             Protocol.start([thinking_level: :minimal] ++ opts, %AudioFormat{})
+
     update = %ContextUpdate{
       id: "one",
       kind: :instruction,
@@ -197,9 +227,9 @@ defmodule Parlora.GeminiProtocolTest do
       provider_generation: 0
     }
 
-    assert {:error, %{code: :unsupported}} = Protocol.validate_update(update, 0)
+    assert {:error, %{code: :unsupported}} = Protocol.validate_update(update, 0, setup.model)
 
     assert {:error, %{code: :invalid_argument}} =
-             Protocol.validate_update(%{update | kind: :speakable}, 1)
+             Protocol.validate_update(%{update | kind: :speakable}, 1, setup.model)
   end
 end

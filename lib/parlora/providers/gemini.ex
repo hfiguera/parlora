@@ -1,17 +1,22 @@
 defmodule Parlora.Providers.Gemini do
   @moduledoc """
-  Gemini 3.8 Live with application-owned credentials and backend work.
+  Gemini Live with application-owned credentials and backend work.
 
   Speakable context is sent as a function response or an application content turn.
   A content turn triggers a response and may interrupt active model generation.
   Submission is reported as unconfirmed, never as a remote acknowledgment.
-  Quiet context and live system-instruction changes are unsupported.
+  Gemini 4 Live also accepts session-wide instruction updates.
   """
   use GenServer
   use Parlora.ProviderClient, protocol: Parlora.Providers.Gemini.Protocol
   alias Parlora.{Adapter, AudioFormat, AudioFrame, AudioQueue, CommandLog, Error, Event, Pacer}
   alias Parlora.Provider.OutputBuffer
   alias Parlora.Providers.Gemini.{Audio, Calls, Connection, Options, Protocol, ResponseWatch}
+
+  @max_added_instruction_bytes 65_536
+
+  @doc "The model used when the application omits :model."
+  defdelegate default_model(), to: Protocol
 
   @doc "Returns neutral conversational defaults, merged field by field at provider startup."
   @spec default_options() :: keyword()
@@ -50,6 +55,7 @@ defmodule Parlora.Providers.Gemini do
       key: Keyword.fetch!(options, :api_key),
       version: Keyword.get(options, :api_version, :v1beta),
       setup: config.setup,
+      added_instruction_bytes: 0,
       history: config.history,
       socket: nil,
       connector: &Connection.connect/2,
@@ -101,7 +107,7 @@ defmodule Parlora.Providers.Gemini do
     do: {:reply, Error.tuple(:closed, "Provider is closed"), state}
 
   def handle_call(:capabilities, _from, state),
-    do: {:reply, {:ok, Protocol.capabilities()}, state}
+    do: {:reply, {:ok, Protocol.capabilities(state.setup.model)}, state}
 
   def handle_call({:resume_output, token}, _from, state) do
     next = if token == state.interruption, do: %{state | output_blocked: false}, else: state
@@ -145,7 +151,7 @@ defmodule Parlora.Providers.Gemini do
     do: {:reply, Error.tuple(:not_ready, "Provider connection is not ready"), state}
 
   def handle_call({:append, update}, _from, state) do
-    case Protocol.validate_update(update, state.init.generation) do
+    case Protocol.validate_update(update, state.init.generation, state.setup.model) do
       :ok -> CommandLog.run(state, update.id, {:context, update}, &append_context_command/3)
       error -> {:reply, error, state}
     end
@@ -266,6 +272,30 @@ defmodule Parlora.Providers.Gemini do
   # Input during reconnect or mute is discarded, never replayed.
   defp accept_audio(state, _frame), do: {:reply, :ok, state}
 
+  defp append_context_command(state, id, {:context, %{kind: :instruction} = update}) do
+    # Gemini replaces the full preamble. Retain startup guidance, developer
+    # history and previous instructions, including across socket resumption.
+    size = state.added_instruction_bytes + byte_size(update.content)
+
+    if size > @max_added_instruction_bytes do
+      {:reply, Error.tuple(:backpressure, "Gemini session instruction capacity exhausted"), state}
+    else
+      instruction =
+        Map.update!(state.setup.systemInstruction, :parts, &(&1 ++ [%{text: update.content}]))
+
+      next = transmit(state, %{contextUpdate: %{systemInstruction: instruction}})
+
+      context_outcome(
+        %{
+          next
+          | setup: %{next.setup | systemInstruction: instruction},
+            added_instruction_bytes: size
+        },
+        id
+      )
+    end
+  end
+
   defp append_context_command(state, id, {:context, update}) do
     case Calls.context(state.calls, update.delegation_id, update.content) do
       {:ok, command, calls} ->
@@ -362,7 +392,7 @@ defmodule Parlora.Providers.Gemini do
 
       if next.status != :closed do
         emit(next, :ready, %{
-          capabilities: Protocol.capabilities(),
+          capabilities: Protocol.capabilities(state.setup.model),
           format: state.init.audio_format
         })
 

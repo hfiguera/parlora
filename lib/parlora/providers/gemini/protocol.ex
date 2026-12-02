@@ -5,30 +5,37 @@ defmodule Parlora.Providers.Gemini.Protocol do
   alias Parlora.Provider.History
   alias Parlora.Providers.Gemini.Options
 
-  @model "gemini-3.8-live"
+  @default_model "gemini-4-live"
+  @live4 "models/gemini-4-live"
   @function "delegate_to_backend"
 
-  def capabilities do
+  def default_model, do: @default_model
+
+  def capabilities(model \\ "models/" <> @default_model) do
     %Capabilities{
       audio_formats: [%AudioFormat{}, AudioFormat.pcmu()],
       full_duplex?: true,
       transcripts: [:user, :assistant],
       delegation_modes: [:client],
-      context_update_kinds: [:speakable],
+      context_update_kinds: context_kinds(model),
       input_mute?: true,
       usage?: true
     }
   end
 
+  defp context_kinds(@live4), do: [:speakable, :instruction]
+  defp context_kinds(_model), do: [:speakable]
+
   def start(options, format) do
-    with {:ok, native} <- Options.resolve(options) do
+    with {:ok, native} <- Options.resolve(options),
+         {:ok, model} <- model(options) do
       if Keyword.get(options, :response_timeout_ms, 12_000) in 1..60_000,
-        do: configure(options, format, native),
+        do: configure(options, format, native, model),
         else: Error.tuple(:invalid_argument, "response_timeout_ms must be between 1 and 60000")
     end
   end
 
-  defp configure(options, format, native) do
+  defp configure(options, format, native, model) do
     key = Keyword.get(options, :api_key)
     version = Keyword.get(options, :api_version, :v1beta)
     instructions = Keyword.get(options, :instructions, "Keep replies brief.")
@@ -38,12 +45,6 @@ defmodule Parlora.Providers.Gemini.Protocol do
     cond do
       not nonempty_string?(key) ->
         Error.tuple(:invalid_argument, "An explicit nonempty api_key is required")
-
-      Keyword.get(options, :model, @model) != @model ->
-        Error.tuple(:unsupported, "Only gemini-3.8-live is implemented")
-
-      Keyword.has_key?(options, :thinking_level) or Keyword.has_key?(options, :thinking_config) ->
-        Error.tuple(:invalid_argument, "gemini-3.8-live does not support thinking configuration")
 
       version not in [:v1beta, :v1alpha] ->
         Error.tuple(:invalid_argument, "Invalid api_version")
@@ -55,7 +56,31 @@ defmodule Parlora.Providers.Gemini.Protocol do
         Error.tuple(:invalid_argument, "Invalid instructions, voice, or text history")
 
       true ->
-        {:ok, setup(instructions, voice, history, native)}
+        config = setup(model, instructions, voice, history, native)
+
+        if model == "gemini-4-live" do
+          {:ok,
+           put_in(config.setup.generationConfig[:thinkingConfig], %{thinkingLevel: "MINIMAL"})}
+        else
+          {:ok, config}
+        end
+    end
+  end
+
+  defp model(options) do
+    model = Keyword.get(options, :model, @default_model)
+
+    cond do
+      model not in ["gemini-3.8-live", "gemini-4-live"] ->
+        Error.tuple(:unsupported, "Expected gemini-3.8-live or gemini-4-live")
+
+      Keyword.has_key?(options, :thinking_config) or
+          (Keyword.has_key?(options, :thinking_level) and
+             (model != "gemini-4-live" or options[:thinking_level] != :minimal)) ->
+        Error.tuple(:invalid_argument, "Only Gemini 4 Live supports thinking_level: :minimal")
+
+      true ->
+        {:ok, model}
     end
   end
 
@@ -96,13 +121,12 @@ defmodule Parlora.Providers.Gemini.Protocol do
   def user_activity(:start), do: %{realtimeInput: %{activityStart: %{}}}
   def user_activity(:end), do: %{realtimeInput: %{activityEnd: %{}}}
 
-  def validate_update(%ContextUpdate{} = update, generation) do
+  def validate_update(update, generation, model \\ "models/" <> @default_model)
+
+  def validate_update(%ContextUpdate{} = update, generation, model) do
     cond do
-      update.kind != :speakable ->
-        Error.tuple(
-          :unsupported,
-          "Gemini supports speakable context, not quiet or instruction updates"
-        )
+      update.kind not in context_kinds(model) ->
+        Error.tuple(:unsupported, "Unsupported context kind for this Gemini model")
 
       update.provider_generation != generation ->
         Error.tuple(:invalid_argument, "Stale provider generation")
@@ -111,12 +135,29 @@ defmodule Parlora.Providers.Gemini.Protocol do
         Error.tuple(:invalid_argument, "Context requires a command ID and text")
 
       true ->
-        :ok
+        validate_scope(update)
     end
   end
 
-  def validate_update(_update, _generation),
+  def validate_update(_update, _generation, _model),
     do: Error.tuple(:invalid_argument, "Expected a ContextUpdate")
+
+  defp validate_scope(%ContextUpdate{
+         kind: :instruction,
+         delegation_id: nil,
+         task_id: nil,
+         task_revision: nil,
+         content: content
+       }) do
+    if nonempty_string?(content) and String.valid?(content),
+      do: :ok,
+      else: Error.tuple(:invalid_argument, "Instructions require nonempty UTF-8 text")
+  end
+
+  defp validate_scope(%ContextUpdate{kind: :instruction}),
+    do: Error.tuple(:unsupported, "Gemini instruction updates apply to the entire session")
+
+  defp validate_scope(_update), do: :ok
 
   # One message can contain audio, captions, lifecycle state and usage together.
   # Preserve each observation, with interruption before any new audio.
@@ -242,7 +283,7 @@ defmodule Parlora.Providers.Gemini.Protocol do
     calls ++ Enum.map(cancellations, &{:cancel_call, &1})
   end
 
-  defp setup(instructions, voice, history, native) do
+  defp setup(model, instructions, voice, history, native) do
     developers =
       for %{"role" => "developer", "content" => [%{"text" => text}]} <- history, do: text
 
@@ -252,7 +293,7 @@ defmodule Parlora.Providers.Gemini.Protocol do
           do: %{role: if(role == "assistant", do: "model", else: "user"), parts: [%{text: text}]}
 
     config = %{
-      model: "models/" <> @model,
+      model: "models/" <> model,
       generationConfig: %{
         responseModalities: ["AUDIO"],
         speechConfig: %{voiceConfig: %{prebuiltVoiceConfig: %{voiceName: voice}}}

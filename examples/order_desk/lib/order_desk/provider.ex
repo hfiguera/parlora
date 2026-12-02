@@ -4,7 +4,14 @@ defmodule OrderDesk.Provider do
   def selected do
     case Application.get_env(:order_desk, :voice_provider, :openai) do
       :gemini ->
-        {Parlora.Providers.Gemini, api_key: credential()}
+        options =
+          [
+            model: Application.get_env(:order_desk, :gemini_model),
+            voice: Application.get_env(:order_desk, :gemini_voice)
+          ]
+          |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+
+        {Parlora.Providers.Gemini, [api_key: credential()] ++ options}
 
       :grok ->
         {Parlora.Providers.Grok,
@@ -66,6 +73,7 @@ defmodule OrderDesk.Provider do
   def session_options(_provider, options), do: options
 
   def greeting_kind(provider \\ Application.get_env(:order_desk, :voice_provider, :openai))
+  def greeting_kind(:gemini), do: :speakable
   def greeting_kind(:phonic), do: :speakable
   def greeting_kind(_provider), do: :instruction
 

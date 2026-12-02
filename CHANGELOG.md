@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Default the Gemini provider to Gemini 4 Live in `MINIMAL` mode with expanded preset voices and session-wide
+  instruction updates. Pass `model: "gemini-3.8-live"` to use the previous model. See the [Gemini provider guide](docs/gemini-provider.md).
+
 ## 0.7.0
 
 Parlora now defaults to GPT-Live-1.1 for OpenAI voice sessions. This release
