@@ -1,0 +1,197 @@
+{
+  "date": "2026-12-02",
+  "base": "f9c8636",
+  "model": "gemini-4-live",
+  "platform": "macOS arm64",
+  "browser_first_run": [
+    {
+      "name": "1-corrections",
+      "status": "passed"
+    },
+    {
+      "name": "2-missing-number",
+      "status": "passed"
+    },
+    {
+      "name": "3-different-questions",
+      "status": "passed"
+    },
+    {
+      "name": "4-draft-refusal",
+      "status": "passed"
+    },
+    {
+      "name": "5-draft-correction",
+      "status": "failed",
+      "error": "Timed out: call readiness"
+    },
+    {
+      "name": "6-interrupt-disconnect",
+      "status": "passed"
+    }
+  ],
+  "browser_isolated_retry": [
+    {
+      "name": "5-draft-correction",
+      "status": "passed"
+    }
+  ],
+  "instructions": [
+    {
+      "voice": "Puck",
+      "delivery": "The delivery date for order 124 is verified for Friday.",
+      "tool_calls": 1,
+      "sample": "Got it. Dr. Lee, order 124, Thursday at 2 45 PM.",
+      "before": "The desk color is blue.",
+      "after_update": "The desk color is now amber.",
+      "later_turn": "The desk color is amber."
+    },
+    {
+      "tool_calls": 1,
+      "sample": "Understood. Dr. Lee, order 124, Thursday at 2 45 PM.",
+      "before": "The desk color is blue.",
+      "voice": "en-us-arlo",
+      "after_update": "The desk color is now amber.",
+      "later_turn": "The desk color is amber.",
+      "delivery": "The delivery date for order 124 is Friday."
+    },
+    {
+      "tool_calls": 1,
+      "sample": "Understood, reading the update: Dr. Lee, order 124, Thursday at 2:45 PM.",
+      "before": "The desk color is blue.",
+      "voice": "en-us-advisor-1",
+      "after_update": "The desk color is now amber.",
+      "later_turn": "The desk color is amber.",
+      "delivery": "I will check the system for the delivery date of order 124.The verified delivery date for order 124 is Friday."
+    },
+    {
+      "voice": "Puck",
+      "delivery": "The verified delivery date for order 124 is Friday.",
+      "tool_calls": 1,
+      "sample": "Dr. Lee, order 124, Thursday at 2:45 PM.",
+      "before": "The desk color is blue.",
+      "after_update": "The desk color is amber.",
+      "later_turn": "The desk color is amber."
+    }
+  ],
+  "thinking_comparison": {
+    "minimal": {
+      "deadline_seconds": 55,
+      "tool_days": [
+        "wednesday",
+        "thursday"
+      ],
+      "assistant_transcript": "I checked availability for Thursday, and there is an appointment available at 2 45 PM with the reference code Maple.",
+      "passed": true
+    },
+    "high": {
+      "deadline_seconds": 55,
+      "tool_days": [],
+      "assistant_transcript": "Let me check the availability for you.I will look into that schedule for you again.Let me check those available times right now.",
+      "passed": false
+    }
+  },
+  "booking": {
+    "clean": {
+      "model": "gemini-4-live",
+      "passed": true,
+      "outcome": "completed",
+      "checks": {
+        "assistant_greeted_first": true,
+        "announced_verified_confirmation": true,
+        "booked_exact_slot": true,
+        "conversation_during_lookup": true,
+        "correction_revision": true,
+        "no_adapter_failure": true,
+        "no_duplicate_availability": true,
+        "readback_before_confirmation": true,
+        "scenario_completed": true,
+        "simulated_reminder_saved": true,
+        "single_booking_submission": true,
+        "single_proposal": true,
+        "single_reminder_submission": true,
+        "stale_result_filtered": true
+      },
+      "operations": [
+        "lookup",
+        "insurance",
+        "availability",
+        "availability",
+        "propose",
+        "confirm",
+        "reminder_opt_in",
+        "reminder_confirm"
+      ]
+    },
+    "cafe": {
+      "model": "gemini-4-live",
+      "passed": false,
+      "outcome": "timeout",
+      "checks": {
+        "assistant_greeted_first": true,
+        "announced_verified_confirmation": false,
+        "booked_exact_slot": false,
+        "conversation_during_lookup": false,
+        "correction_revision": false,
+        "no_adapter_failure": true,
+        "no_duplicate_availability": false,
+        "readback_before_confirmation": false,
+        "scenario_completed": false,
+        "simulated_reminder_saved": false,
+        "single_booking_submission": false,
+        "single_proposal": false,
+        "single_reminder_submission": false,
+        "stale_result_filtered": false
+      },
+      "operations": []
+    },
+    "baseline-cafe": {
+      "model": "gemini-3.8-live",
+      "passed": false,
+      "outcome": "timeout",
+      "checks": {
+        "assistant_greeted_first": true,
+        "conversation_during_lookup": false,
+        "announced_verified_confirmation": false,
+        "readback_before_confirmation": false,
+        "booked_exact_slot": false,
+        "no_duplicate_availability": false,
+        "single_proposal": false,
+        "single_booking_submission": false,
+        "correction_revision": false,
+        "stale_result_filtered": false,
+        "no_adapter_failure": true,
+        "simulated_reminder_saved": false,
+        "single_reminder_submission": false,
+        "scenario_completed": false
+      },
+      "operations": [
+        "lookup",
+        "insurance"
+      ]
+    }
+  },
+  "telephone": [
+    {
+      "voice": "Puck",
+      "asr": "Whisper base.en",
+      "received_greeting": "Hello, Dr. Lee. Regarding Order 124, it is scheduled for Thursday at 2.45pm.",
+      "status_lookup_passed": true,
+      "routing": "restored_and_verified"
+    },
+    {
+      "voice": "en-us-advisor-1",
+      "asr": "Whisper base.en",
+      "received_greeting": "Hello, Dr. Lee. Regarding Order 124, it's set for Thursday at 2.45 p.m.",
+      "status_lookup_passed": true,
+      "routing": "restored_and_verified"
+    },
+    {
+      "voice": "en-us-arlo",
+      "asr": "Whisper base.en",
+      "received_greeting": "Dr. Lee, your Order 124 is scheduled for Thursday at 2.45 pm.",
+      "status_lookup_passed": true,
+      "routing": "restored_and_verified"
+    }
+  ]
+}

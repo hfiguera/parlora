@@ -54,8 +54,11 @@ To select another speech provider, also export its key and set `PARLORA_PROVIDER
 | `openai` (default) | `gpt-live-1.1` | None |
 | `phonic` | `phonic-1.1` | `PHONIC_API_KEY` |
 | `grok` | `grok-voice-3.0` | `XAI_API_KEY` |
-| `gemini` | `gemini-3.8-live` | `GEMINI_API_KEY` |
+| `gemini` | `gemini-3.8-live` (default) or `gemini-4-live` | `GEMINI_API_KEY` |
 | `prism` | `prism` | `RIME_API_KEY` |
+
+To try Gemini 4 Live, pass `provider_options: [model: "gemini-4-live", voice: "en-us-arlo"]`
+to `BookingDesk.start/2` or `BookingDesk.Run.run/3`. The run report records your selected model.
 
 The example selects Ara for Grok and Sulafat for Gemini. JEV uses `jev-1.13.0`;
 structured extraction uses `openai:gpt-6-luna`. Available API credit is required for

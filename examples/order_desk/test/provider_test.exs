@@ -37,10 +37,11 @@ defmodule OrderDesk.ProviderTest do
     assert options[:limits][:provider_audio_max_age_ms] == 5_000
   end
 
-  test "Phonic explicitly starts a reply for its greeting" do
+  test "Gemini and Phonic explicitly start a reply for its greeting" do
+    assert Provider.greeting_kind(:gemini) == :speakable
     assert Provider.greeting_kind(:phonic) == :speakable
 
-    for provider <- [:openai, :gemini, :grok],
+    for provider <- [:openai, :grok],
         do: assert(Provider.greeting_kind(provider) == :instruction)
   end
 

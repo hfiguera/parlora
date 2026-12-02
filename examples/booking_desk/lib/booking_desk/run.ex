@@ -734,10 +734,12 @@ defmodule BookingDesk.Run do
   defp model(%{provider: "openai"} = s),
     do: Map.get(s.provider_options, :model, OpenAI.default_model())
 
+  defp model(%{provider: "gemini"} = s),
+    do: Map.get(s.provider_options, :model, Parlora.Providers.Gemini.default_model())
+
   defp model(%{provider: provider}),
     do:
       %{
-        "gemini" => "gemini-3.8-live",
         "grok" => "grok-voice-3.0",
         "prism" => "prism"
       }[provider]

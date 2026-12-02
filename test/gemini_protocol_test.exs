@@ -32,6 +32,27 @@ defmodule Parlora.GeminiProtocolTest do
              Protocol.start([api_key: "test", model: "other"], %AudioFormat{})
   end
 
+  test "Live 4 selects an extended preset with default or explicit MINIMAL thinking" do
+    options = [api_key: "test", model: "gemini-4-live", voice: "en-us-advisor-1"]
+    assert {:ok, %{setup: setup}} = Protocol.start(options, AudioFormat.pcmu())
+    assert setup.model == "models/gemini-4-live"
+
+    assert setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName ==
+             "en-us-advisor-1"
+
+    refute Map.has_key?(setup.generationConfig, :thinkingConfig)
+
+    assert {:ok, %{setup: explicit}} =
+             Protocol.start([thinking_level: :minimal] ++ options, %AudioFormat{})
+
+    assert explicit.generationConfig.thinkingConfig == %{thinkingLevel: "MINIMAL"}
+
+    for level <- [:low, :medium, :high, nil] do
+      assert {:error, %{code: :invalid_argument}} =
+               Protocol.start([thinking_level: level] ++ options, %AudioFormat{})
+    end
+  end
+
   test "standard turn completion reports idle while explicit background state takes precedence" do
     assert Protocol.events(%{"serverContent" => %{"turnComplete" => true}}) ==
              [:utterance_complete, {:activity, :idle}]

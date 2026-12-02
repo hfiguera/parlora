@@ -1,18 +1,28 @@
 # Gemini voice provider
 
-`Parlora.Providers.Gemini` connects to **gemini-3.8-live** with client backend
-delegation. It uses standard Live; thinking configuration is unsupported.
+`Parlora.Providers.Gemini` supports **Gemini 4 Live** and **Gemini 3.8 Live** with client backend
+delegation. Sessions default to `gemini-3.8-live`.
 
 ```elixir
 provider: {Parlora.Providers.Gemini,
   api_key: key,
-  voice: "Puck"}
+  model: "gemini-4-live",
+  voice: "en-us-arlo"}
 ```
 
 The host loads the key and passes it explicitly. Session instructions and bounded
-text history come from `Parlora.start_session/1`. The supported model is fixed to
-`gemini-3.8-live`. `api_version:` accepts `:v1beta` (default) or `:v1alpha`.
-Do not pass `thinking_level:` or `thinking_config:`.
+text history come from `Parlora.start_session/1`. `api_version:` accepts `:v1beta` (default) or `:v1alpha`.
+
+Gemini 4 uses its fast default mode. It also accepts explicit `thinking_level: :minimal`.
+The adapter requires function-response scheduling to silence superseded work.
+Higher thinking levels change that protocol. The repository includes a standalone
+experiment in `validation/gemini/live-4/`. On Gemini 3.8,
+omit thinking settings.
+
+Pass a Google preset ID through the existing `voice:` option. For example,
+`"en-us-arlo"`, `"en-us-advisor-1"` and `"Puck"` were exercised with Gemini 4.
+`Puck` remains the library fallback. Google lists preset IDs in the
+[Gemini 4 Live model guide](https://ai.google.dev/gemini-api/docs/models/gemini-4-live#migrating).
 
 ## Speech detection and transcription
 
@@ -60,8 +70,7 @@ selects its output language natively; application instructions can guide it.
 
 The Gemini API endpoint currently rejects `word_timestamp` and `diarization`,
 despite their presence in the shared Google SDK types. They are not exposed.
-Proactive audio is permanently enabled on this model; affective dialogue and
-configurable thinking are not supported.
+Proactive audio is permanently enabled.
 
 `voiceActivity` observations are emitted as `:extension` events with
 `kind: :caller_speech`, `state: :started | :finished`, and optional `offset_ms`.
@@ -146,7 +155,8 @@ results and caller-facing clarifications still use normal response scheduling.
 | Capability | Behavior |
 | --- | --- |
 | Speakable context | Supported |
-| Quiet context and changed system instructions | Unsupported after startup |
+| Session-wide instruction updates | Supported on Gemini 4 Live |
+| Quiet context | Unsupported |
 | Context delivery | Local socket submission, outcome `:unconfirmed` |
 | Input mute | Local capture gate |
 | Speech/activity | Provider state reported separately from playback |
@@ -159,11 +169,28 @@ speech completion also does not establish that downstream audio has finished
 playing. Keep application announcements brief and coordinate them with current
 speech/task state.
 
-Google's shared SDK includes in-session system/tool replacement. On the current
-Gemini API endpoint, our instruction-update probes retained the original
-instruction, so the adapter continues to reject `:instruction` updates rather
-than advertise unverified behavior. Session resumption and context compression
-remain supported independently.
+### Changing instructions during a Gemini 4 call
+
+```elixir
+Parlora.append_context(session, %Parlora.ContextUpdate{
+  id: Parlora.ID.new(),
+  kind: :instruction,
+  provider_generation: 0,
+  content: "Read appointment times slowly and give one option at a time."
+})
+```
+
+Use the current provider generation. An instruction applies to subsequent turns
+and carries no task or delegation ID. Each accepted command adds to the startup
+instructions, developer history and prior instructions. Gemini replaces the
+whole preamble on the wire. Parlora retains the updated preamble for resumption.
+The session admits up to 64 KiB of additional instruction text. Retry the same
+command with the same ID to avoid adding it twice.
+
+A successful submission records a local socket write. The instruction itself
+does not request a spoken turn. Use `:speakable` when the application needs an
+immediate announcement. The Gemini 3.8 adapter continues to reject `:instruction`.
+See [Google's session update protocol](https://ai.google.dev/gemini-api/docs/live-api/session-management#context-updates).
 
 Native fields: [Live API reference](https://ai.google.dev/api/live),
 [Google SDK](https://github.com/googleapis/python-genai/blob/main/google/genai/live.py),

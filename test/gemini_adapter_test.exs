@@ -52,6 +52,77 @@ defmodule Parlora.GeminiAdapterTest do
     %{state: state, server: server, port: port}
   end
 
+  test "Live 4 appends session instructions once and retains the preamble for resumption",
+       context do
+    {:ok, config} =
+      Protocol.start(
+        [
+          api_key: "test",
+          model: "gemini-4-live",
+          instructions: "Desk rules",
+          history: [
+            %{
+              "role" => "developer",
+              "content" => [%{"type" => "input_text", "text" => "Use English"}]
+            }
+          ]
+        ],
+        %AudioFormat{}
+      )
+
+    state = %{context.state | status: :ready, setup: config.setup}
+    assert {:reply, {:ok, caps}, _} = Gemini.handle_call(:capabilities, nil, state)
+    assert :instruction in caps.context_update_kinds
+    original = config.setup.systemInstruction.parts
+
+    update = %ContextUpdate{
+      id: "slow",
+      kind: :instruction,
+      provider_generation: 0,
+      content: "Speak slowly"
+    }
+
+    assert {:reply, :ok, state} = Gemini.handle_call({:append, update}, nil, state)
+    assert_receive {:command, %{"contextUpdate" => %{"systemInstruction" => %{"parts" => parts}}}}
+    assert Enum.map(parts, & &1["text"]) == Enum.map(original, & &1.text) ++ ["Speak slowly"]
+
+    assert_receive {:parlora_event,
+                    %Event{
+                      type: :context_submitted,
+                      command_id: "slow",
+                      payload: %{outcome: :unconfirmed}
+                    }}
+
+    assert state.response_watch == nil
+    assert {:reply, :ok, ^state} = Gemini.handle_call({:append, update}, nil, state)
+    refute_receive {:command, _}, 20
+
+    second = %{update | id: "slots", content: "One slot at a time"}
+    assert {:reply, :ok, state} = Gemini.handle_call({:append, second}, nil, state)
+
+    assert state.setup.systemInstruction.parts ==
+             original ++ [%{text: update.content}, %{text: second.content}]
+
+    assert_receive {:command, %{"contextUpdate" => _}}
+
+    for invalid <- [
+          %{second | delegation_id: "call"},
+          %{second | task_id: "task"},
+          %{second | provider_generation: 1},
+          %{second | content: <<255>>}
+        ] do
+      assert {:reply, {:error, _}, ^state} = Gemini.handle_call({:append, invalid}, nil, state)
+    end
+
+    too_large = %{second | id: "long", content: :binary.copy("x", 65_536)}
+
+    assert {:reply, {:error, %{code: :backpressure}}, next} =
+             Gemini.handle_call({:append, too_large}, nil, state)
+
+    assert next.setup == state.setup
+    refute_receive {:command, _}, 20
+  end
+
   test "manual activity is rejected in automatic mode without changing the socket", context do
     state = %{context.state | status: :ready}
 

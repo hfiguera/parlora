@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add opt-in Gemini 4 Live with expanded preset voices and session-wide
+  instruction updates. See the [Gemini provider guide](docs/gemini-provider.md).
+
 ## 0.7.0
 
 Parlora now defaults to GPT-Live-1.1 for OpenAI voice sessions. This release
