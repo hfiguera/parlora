@@ -19,8 +19,6 @@ defmodule Gemini4Probe do
     {:ok, pid} =
       Gemini.start_link(init,
         api_key: System.fetch_env!("GEMINI_API_KEY"),
-        model: "gemini-4-live",
-        thinking_level: :minimal,
         voice: voice,
         instructions:
           "You are an order desk. When asked for the desk color answer blue. Always call delegate_to_backend for delivery dates. Report its answer."

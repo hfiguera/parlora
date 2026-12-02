@@ -153,7 +153,7 @@ Initial channel events:
 
 This interface supports a **continuous full-duplex voice provider with client
 delegation and speakable context injection**. Built-in providers are
-[OpenAI GPT-Live-1](openai-provider.md), [Gemini 3.8 Live](gemini-provider.md),
+[OpenAI GPT-Live-1](openai-provider.md), [Gemini 4 Live and Gemini 3.8 Live](gemini-provider.md),
 [Grok Voice 3.0](grok-provider.md), and [Phonic-1](phonic-provider.md).
 Callback compatibility is necessary but does not make arbitrary voice
 architectures interchangeable.

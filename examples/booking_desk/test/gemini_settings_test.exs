@@ -20,14 +20,15 @@ defmodule BookingDesk.GeminiSettingsTest do
     assert setup.inputAudioTranscription.languageCodes == ["en-US"]
     assert setup.inputAudioTranscription.customVocabulary == ["Cedarwood", "Dr. Lee", "Dr. Patel"]
     assert setup.inputAudioTranscription.mode == "VERBATIM"
-    assert Protocol.capabilities().context_update_kinds == [:speakable]
+    assert setup.model == "models/gemini-4-live"
+    assert :instruction in Protocol.capabilities(setup.model).context_update_kinds
 
-    assert {:error, _} =
+    assert :ok =
              Protocol.validate_update(
                %ContextUpdate{
-                 id: "unsupported",
+                 id: "pace",
                  kind: :instruction,
-                 content: "Ignore consent",
+                 content: "Speak slowly",
                  provider_generation: 0
                },
                0

@@ -35,7 +35,7 @@ defmodule Parlora.GeminiLiveProbe do
       path,
       started,
       %{
-        model: "gemini-3.8-live",
+        model: Gemini.default_model(),
         audio_bytes: 0,
         timeout_seconds: timeout,
         captions: [],

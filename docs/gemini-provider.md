@@ -1,19 +1,19 @@
 # Gemini voice provider
 
 `Parlora.Providers.Gemini` supports **Gemini 4 Live** and **Gemini 3.8 Live** with client backend
-delegation. Sessions default to `gemini-3.8-live`.
+delegation. Sessions default to `gemini-4-live` with `MINIMAL` thinking. Pass
+`model: "gemini-3.8-live"` to select the previous model.
 
 ```elixir
 provider: {Parlora.Providers.Gemini,
   api_key: key,
-  model: "gemini-4-live",
   voice: "en-us-arlo"}
 ```
 
 The host loads the key and passes it explicitly. Session instructions and bounded
 text history come from `Parlora.start_session/1`. `api_version:` accepts `:v1beta` (default) or `:v1alpha`.
 
-Gemini 4 uses its fast default mode. It also accepts explicit `thinking_level: :minimal`.
+Gemini 4 sends `MINIMAL` on every session setup. It also accepts explicit `thinking_level: :minimal`.
 The adapter requires function-response scheduling to silence superseded work.
 Higher thinking levels change that protocol. The repository includes a standalone
 experiment in `validation/gemini/live-4/`. On Gemini 3.8,

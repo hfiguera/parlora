@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Add opt-in Gemini 4 Live with expanded preset voices and session-wide
-  instruction updates. See the [Gemini provider guide](docs/gemini-provider.md).
+- Default the Gemini provider to Gemini 4 Live in `MINIMAL` mode with expanded preset voices and session-wide
+  instruction updates. Pass `model: "gemini-3.8-live"` to use the previous model. See the [Gemini provider guide](docs/gemini-provider.md).
 
 ## 0.7.0
 

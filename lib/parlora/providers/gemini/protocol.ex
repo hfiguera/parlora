@@ -5,7 +5,7 @@ defmodule Parlora.Providers.Gemini.Protocol do
   alias Parlora.Provider.History
   alias Parlora.Providers.Gemini.Options
 
-  @default_model "gemini-3.8-live"
+  @default_model "gemini-4-live"
   @live4 "models/gemini-4-live"
   @function "delegate_to_backend"
 
@@ -58,7 +58,7 @@ defmodule Parlora.Providers.Gemini.Protocol do
       true ->
         config = setup(model, instructions, voice, history, native)
 
-        if options[:thinking_level] == :minimal do
+        if model == "gemini-4-live" do
           {:ok,
            put_in(config.setup.generationConfig[:thinkingConfig], %{thinkingLevel: "MINIMAL"})}
         else
@@ -71,7 +71,7 @@ defmodule Parlora.Providers.Gemini.Protocol do
     model = Keyword.get(options, :model, @default_model)
 
     cond do
-      model not in [@default_model, "gemini-4-live"] ->
+      model not in ["gemini-3.8-live", "gemini-4-live"] ->
         Error.tuple(:unsupported, "Expected gemini-3.8-live or gemini-4-live")
 
       Keyword.has_key?(options, :thinking_config) or

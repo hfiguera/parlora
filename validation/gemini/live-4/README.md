@@ -2,7 +2,7 @@
 
 The December 2, 2026 run used the Gemini development Keychain entry, the
 production Elixir adapter, and fictional OrderDesk and BookingDesk data. Gemini
-4 Live is opt-in. The comparison supports the fast mode for ordinary calls.
+4 Live was opt-in during this qualification and now defaults to the tested fast mode when Gemini is selected. The comparison supports the fast mode for ordinary calls.
 
 | Check | Observation |
 | --- | --- |
